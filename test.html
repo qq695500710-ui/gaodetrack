@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高德地图轨迹API测试页面</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #1890ff;
+            padding-bottom: 10px;
+        }
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #fafafa;
+            border-radius: 6px;
+            border-left: 4px solid #1890ff;
+        }
+        .section h2 {
+            color: #1890ff;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #666;
+            font-weight: bold;
+        }
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        input[type="checkbox"] {
+            width: auto;
+        }
+        button {
+            background: #1890ff;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+        }
+        button:hover {
+            background: #40a9ff;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f0f0f0;
+            border-radius: 4px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .result pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+        .success {
+            color: #52c41a;
+        }
+        .error {
+            color: #ff4d4f;
+        }
+        .info {
+            color: #1890ff;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+        .api-url {
+            background: #e6f7ff;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+            font-family: monospace;
+            font-size: 12px;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>高德地图轨迹API测试页面</h1>
+        
+        <!-- 配置区域 -->
+        <div class="section">
+            <h2>API配置</h2>
+            <div class="form-group">
+                <label>API地址:</label>
+                <input type="text" id="apiUrl" value="api.php" placeholder="例如: api.php 或 http://您的域名/api.php">
+                <div class="info">请输入您的API接口地址</div>
+            </div>
+        </div>
+
+        <!-- 1. 创建数据集 -->
+        <div class="section">
+            <h2>1. 创建数据集</h2>
+            <div class="form-group">
+                <label>数据集名称:</label>
+                <input type="text" id="datasetName" value="设备轨迹管理" placeholder="数据集名称">
+            </div>
+            <button onclick="createDataset()">创建数据集</button>
+            <div class="result" id="result1" style="display:none;"></div>
+        </div>
+
+        <!-- 2. 上传定位 -->
+        <div class="section">
+            <h2>2. 上传定位数据</h2>
+            <div class="form-group">
+                <label>经度 (lng):</label>
+                <input type="number" id="lng" value="116.519013" step="0.000001" placeholder="例如: 116.519013">
+            </div>
+            <div class="form-group">
+                <label>纬度 (lat):</label>
+                <input type="number" id="lat" value="39.924522" step="0.000001" placeholder="例如: 39.924522">
+            </div>
+            <div class="form-group">
+                <label>设备ID (terminalId):</label>
+                <input type="number" id="terminalId" value="1" placeholder="设备ID">
+            </div>
+            <div class="form-group">
+                <label>设备描述 (desc):</label>
+                <input type="text" id="desc" value="小型配货车辆" placeholder="设备描述">
+            </div>
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="active" checked> 是否激活 (active)
+                </label>
+            </div>
+            <button onclick="uploadLocation()">上传定位</button>
+            <div class="result" id="result2" style="display:none;"></div>
+        </div>
+
+        <!-- 3. 周边搜索 -->
+        <div class="section">
+            <h2>3. 周边搜索</h2>
+            <div class="form-group">
+                <label>中心点坐标 (location):</label>
+                <input type="text" id="location" value="116.392674,40.009523" placeholder="格式: 经度,纬度">
+            </div>
+            <div class="form-group">
+                <label>搜索半径 (radius, 米):</label>
+                <input type="number" id="radius" value="400" placeholder="搜索半径，单位：米">
+            </div>
+            <button onclick="searchAround()">搜索周边设备</button>
+            <div class="result" id="result3" style="display:none;"></div>
+        </div>
+
+        <!-- 4. 属性筛选查询 -->
+        <div class="section">
+            <h2>4. 属性筛选查询（获取轨迹）</h2>
+            <div class="form-group">
+                <label>设备ID (terminalId):</label>
+                <input type="number" id="filterTerminalId" value="1" placeholder="设备ID">
+            </div>
+            <div class="form-group">
+                <label>返回数量限制 (offset):</label>
+                <input type="number" id="offset" value="300" placeholder="最多返回数量">
+            </div>
+            <button onclick="getProperties()">查询轨迹</button>
+            <div class="result" id="result4" style="display:none;"></div>
+        </div>
+    </div>
+
+    <script>
+        // 获取API地址
+        function getApiUrl() {
+            return document.getElementById('apiUrl').value || 'api.php';
+        }
+
+        // 显示结果
+        function showResult(elementId, data, isError) {
+            const resultDiv = document.getElementById(elementId);
+            resultDiv.style.display = 'block';
+            
+            const className = isError ? 'error' : 'success';
+            const status = isError ? '❌ 失败' : '✅ 成功';
+            
+            resultDiv.innerHTML = `
+                <div class="${className}"><strong>${status}</strong></div>
+                <pre>${JSON.stringify(data, null, 2)}</pre>
+            `;
+        }
+
+        // 1. 创建数据集
+        async function createDataset() {
+            const datasetName = document.getElementById('datasetName').value;
+            const apiUrl = getApiUrl();
+            const url = `${apiUrl}?action=create_dataset&dataset_name=${encodeURIComponent(datasetName)}`;
+            
+            document.getElementById('result1').innerHTML = '<div class="info">请求中...</div>';
+            document.getElementById('result1').style.display = 'block';
+            
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                showResult('result1', data, !data.success);
+                
+                if (data.success && data.data && data.data.dataset_id) {
+                    alert('数据集创建成功！\n数据集ID: ' + data.data.dataset_id + '\n\n请将此ID保存到api.php配置中！');
+                }
+            } catch (error) {
+                showResult('result1', {error: error.message}, true);
+            }
+        }
+
+        // 2. 上传定位
+        async function uploadLocation() {
+            const lng = document.getElementById('lng').value;
+            const lat = document.getElementById('lat').value;
+            const terminalId = document.getElementById('terminalId').value;
+            const desc = document.getElementById('desc').value;
+            const active = document.getElementById('active').checked;
+            
+            if (!lng || !lat) {
+                alert('请填写经度和纬度！');
+                return;
+            }
+            
+            const apiUrl = getApiUrl();
+            const url = `${apiUrl}?action=upload&lng=${lng}&lat=${lat}&terminalId=${terminalId}&desc=${encodeURIComponent(desc)}&active=${active}`;
+            
+            document.getElementById('result2').innerHTML = '<div class="info">上传中...</div>';
+            document.getElementById('result2').style.display = 'block';
+            
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                showResult('result2', data, !data.success);
+            } catch (error) {
+                showResult('result2', {error: error.message}, true);
+            }
+        }
+
+        // 3. 周边搜索
+        async function searchAround() {
+            const location = document.getElementById('location').value;
+            const radius = document.getElementById('radius').value;
+            
+            if (!location) {
+                alert('请填写中心点坐标！');
+                return;
+            }
+            
+            const apiUrl = getApiUrl();
+            const url = `${apiUrl}?action=around&location=${encodeURIComponent(location)}&radius=${radius}`;
+            
+            document.getElementById('result3').innerHTML = '<div class="info">搜索中...</div>';
+            document.getElementById('result3').style.display = 'block';
+            
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                showResult('result3', data, !data.success);
+            } catch (error) {
+                showResult('result3', {error: error.message}, true);
+            }
+        }
+
+        // 4. 属性筛选查询
+        async function getProperties() {
+            const terminalId = document.getElementById('filterTerminalId').value;
+            const offset = document.getElementById('offset').value;
+            
+            if (!terminalId) {
+                alert('请填写设备ID！');
+                return;
+            }
+            
+            const apiUrl = getApiUrl();
+            const url = `${apiUrl}?action=properties&terminalId=${terminalId}&offset=${offset}`;
+            
+            document.getElementById('result4').innerHTML = '<div class="info">查询中...</div>';
+            document.getElementById('result4').style.display = 'block';
+            
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                showResult('result4', data, !data.success);
+                
+                if (data.success && data.data && data.data.path) {
+                    console.log('轨迹点坐标数组:', data.data.path);
+                    console.log('轨迹点数量:', data.data.count);
+                }
+            } catch (error) {
+                showResult('result4', {error: error.message}, true);
+            }
+        }
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,139 @@
+物流轨迹管理
+轨迹管理对于货运物流等行业为刚性需求。利用GeoHUB的数据管理服务，让实时上传的轨迹点快速上图，实现无缝的平台监控。
+开发指南
+GeoHUB提供的OpenApi能力包含空间数据管理和检索，支持开发者通过REST服务请求迅速进行数据增删改查，包括数据集维度和内容维度两种操作，以提供更为专业、轻量、灵活的数据管理方式。（ 目前三方数据空间检索接口仅对企业开发者开放。）
+涉及产品
+地图JS APILocaGeoHUB数据中心
+准备工作
+· 申请 “Web端” 和“Web服务”Key
+实现步骤
+创建数据集
+首先，我们需要一个空间数据集来存放设备及轨迹的信息，所以第一步先创建一个空数据集，指定数据集的名称，确定所需的属性字段及数据类型（支持number、boolean、string三种）
+cURL
+JavaScript
+curl --location --request POST 'https://restapi.amap.com/rest/lbs/geohub/dataset/create?key=您申请的Web服务Key' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "dataset_name": "设备轨迹管理",
+    "prop_setting": {
+        "terminalId":"number",
+        "active":"boolean",
+        "desc":"string"
+    }
+}'
+前往GeoHUB数据中心-我的数据集，列表里新增了一个“设备轨迹管理”的数据集，记住这个数据集ID，后续上传定位数据要用到。进入详情页可以点击【属性管理】查看我们增加的属性字段。
+
+
+设备实时上传定位
+设备的定位实际上是类型为Point的Feature点位数据，通过调用“新增单个数据对象”的接口即可实现定位上传：
+cURL
+JavaScript
+curl --location --request POST 'https://restapi.amap.com/rest/lbs/geohub/geo/feature/add?key=您申请的Web服务Key' \
+--header 'Content-Type: application/json' \
+--data-raw '{
+    "dataset_id": "数据集ID",
+    "geometry": {
+        "type": "Point",
+        "coordinates": [
+            116.519013,
+            39.924522
+        ]
+    },
+    "properties": {
+        "terminalId": 1,
+        "active": true,
+        "desc": "小型配货车辆"
+    }
+}'
+查看数据集详情页，可以看到设备定位已经成功上传
+
+设备每间隔一段时间可以上传一次，这样我们就得到了这台设备的轨迹点
+
+上传定位会实时更新，发布的MVT服务或调用OpenApi检索接口都可以同步取到最新数据。
+监控提醒
+有些场景下，设备将要到达某一地点时可以触发一些提示或报警，例如配货车辆即将到达配货仓前可以提示配送员取货。这种情况下我们可以使用周边搜索的接口来获取配货仓附近的车辆（设备）。
+https://restapi.amap.com/rest/lbs/geohub/place/around?key=您申请的Web服务Key&dataset_id=数据集ID&location=116.392674,40.009523&radius=400
+返回结果包含了指定地点周边400m的轨迹点，properties里可以获取到对应的设备ID，进而可以给对应设备发送通知
+
+轨迹可视化
+通过属性筛选，我们可以获取到设备1的轨迹点，进而绘制轨迹播放
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+      <meta charset="UTF-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <style>
+        html,
+        body,
+        #map {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+        }
+      </style>
+      <script crossorigin="anonymous" src="//g.alicdn.com/code/lib/jquery/1.11.3/jquery.min.js"></script>
+    </head>
+
+    <body>
+        <div id="map"></div>
+        <script src="https://webapi.amap.com/maps?v=2.0&key=您申请的Web端Key"></script>
+        <script src="https://webapi.amap.com/loca?v=2.0.0&key=您申请的Web端Key"></script>
+        <script>
+            var map = ( new AMap.Map('map', {
+                zoom: 13,
+                center: [116.455672, 39.966409],
+                showLabel: false,
+                viewMode: '3D',
+                mapStyle: 'amap://styles/grey',
+            }));
+            var loca = new Loca.Container({
+                map,
+            });
+            $.ajax({
+              "url": "https://restapi.amap.com/rest/lbs/geohub/place/properties?key=您申请的Web服务Key&dataset_id=数据集ID&properties={\"relation\": \"and\",\"conditions\": [{\"field\": \"terminalId\",\"operation\":\"equal\",\"value\": 1}]}&offset=300",
+            }).done(function (res) {
+              const path = [];
+              const data = res.objects.map(i => {
+                path.push(i.geometry.coordinates)
+              });
+              const geo = new Loca.GeoJSONSource({
+                data: {
+                  type: "FeatureCollection",
+                  features: [
+                  {
+                      type: 'Feature',
+                      geometry: {
+                        type: 'LineString',
+                        coordinates: path
+                      }
+                    }
+                  ]
+                }
+              });
+              const layer = new Loca.PulseLineLayer({
+                  zIndex: 10,
+                  opacity: 1,
+                  visible: true,
+                  zooms: [2, 22],
+              });
+              layer.setSource(geo);
+              layer.setStyle({
+                  altitude: 0,
+                  lineWidth: 6,
+                  // 脉冲头颜色
+                  headColor: '#efd551',
+                  // 脉冲尾颜色
+                  trailColor: 'rgba(128, 128, 128, 0.5)',
+                  interval: 1,
+                  // 脉冲线的速度，几秒钟跑完整段路
+                  duration: 5000,
+              });
+              loca.add(layer);
+              loca.animate.start();
+            });
+        </script>
+    </body>
+</html>
+
+

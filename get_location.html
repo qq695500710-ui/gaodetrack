@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>获取访问者定位信息</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #1890ff;
+            padding-bottom: 10px;
+        }
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #fafafa;
+            border-radius: 6px;
+            border-left: 4px solid #1890ff;
+        }
+        .section h2 {
+            color: #1890ff;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        button {
+            background: #1890ff;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background: #40a9ff;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f0f0f0;
+            border-radius: 4px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .result pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+        .info-item {
+            margin: 10px 0;
+            padding: 10px;
+            background: white;
+            border-radius: 4px;
+            border-left: 3px solid #52c41a;
+        }
+        .info-item strong {
+            color: #1890ff;
+            display: inline-block;
+            width: 120px;
+        }
+        .error {
+            color: #ff4d4f;
+            padding: 10px;
+            background: #fff1f0;
+            border-radius: 4px;
+            margin-top: 10px;
+        }
+        .success {
+            color: #52c41a;
+            padding: 10px;
+            background: #f6ffed;
+            border-radius: 4px;
+            margin-top: 10px;
+        }
+        #map {
+            width: 100%;
+            height: 400px;
+            margin-top: 20px;
+            border-radius: 4px;
+        }
+        .status {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        .status.success {
+            background: #f6ffed;
+            color: #52c41a;
+        }
+        .status.error {
+            background: #fff1f0;
+            color: #ff4d4f;
+        }
+        .status.loading {
+            background: #e6f7ff;
+            color: #1890ff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>获取访问者定位信息</h1>
+        
+        <!-- 配置区域 -->
+        <div class="section">
+            <h2>配置信息</h2>
+            <div class="info-item">
+                <strong>API地址:</strong>
+                <input type="text" id="apiUrl" value="api.php" placeholder="例如: api.php" style="width: 300px; padding: 5px;">
+            </div>
+             <div class="info-item">
+                 <strong>Web端Key:</strong>
+                 <input type="text" id="webKey" placeholder="请输入您的高德地图Web端Key" style="width: 400px; padding: 5px;">
+             </div>
+             <div class="info-item">
+                 <strong>Web服务Key（坐标转换）:</strong>
+                 <input type="text" id="webServiceKey" placeholder="可选，用于坐标转换API（更准确）" style="width: 400px; padding: 5px;">
+                 <div class="info" style="font-size: 11px; color: #999; margin-top: 3px;">留空则使用本地转换算法（精度略低，但可用）</div>
+             </div>
+             <div class="info-item">
+                 <strong>设备ID:</strong>
+                 <input type="number" id="terminalId" value="1" placeholder="设备ID" style="width: 200px; padding: 5px;">
+             </div>
+             <div class="info-item">
+                 <strong>坐标转换:</strong>
+                 <label style="margin-left: 10px;">
+                     <input type="checkbox" id="enableConvert" checked> 自动转换坐标（解决定位偏移问题）
+                 </label>
+                 <div class="info" style="font-size: 11px; color: #999; margin-top: 3px;">
+                     ✅ 已启用：自动将WGS-84坐标转换为GCJ-02（高德地图坐标系），解决定位偏移问题<br>
+                     ℹ️ GPS设备返回WGS-84坐标，高德地图使用GCJ-02坐标，不转换会导致偏移50-500米
+                 </div>
+             </div>
+        </div>
+
+        <!-- 定位功能 -->
+        <div class="section">
+            <h2>定位功能</h2>
+            <button onclick="getLocation()">获取当前位置（高德+HTML5）</button>
+            <button onclick="getLocationByHTML5()" style="background: #52c41a;">使用HTML5定位（备用）</button>
+            <button onclick="startWatch()">开始持续定位</button>
+            <button onclick="stopWatch()">停止定位</button>
+            <button onclick="uploadLocation()">上传当前位置</button>
+            
+            <div id="status" class="status loading" style="display:none;">定位中...</div>
+            
+             <div style="margin-top: 15px; padding: 10px; background: #e6f7ff; border-radius: 4px; font-size: 12px; color: #666;">
+                 <strong>提示：</strong>
+                 <ul style="margin: 5px 0; padding-left: 20px;">
+                     <li>如果高德定位失败，会自动尝试HTML5定位</li>
+                     <li>首次使用需要授权定位权限</li>
+                     <li>建议在HTTPS环境下使用，定位更准确</li>
+                     <li><strong>高精度定位：</strong>在移动设备上开启GPS，精度可达1-10米</li>
+                     <li><strong>网络定位：</strong>精度较低（通常1000-10000米），无法获取海拔、方向、速度</li>
+                     <li><strong style="color: #52c41a;">✅ 坐标转换：</strong>已自动启用，解决定位偏移问题（WGS-84→GCJ-02）</li>
+                 </ul>
+             </div>
+             
+             <div style="margin-top: 15px; padding: 15px; background: #fff7e6; border: 2px solid #ffa940; border-radius: 4px; font-size: 12px;">
+                 <strong style="color: #d46b08;">⚠️ 重要提示：Web端高精度定位必须使用 "Web端（JS API）" 类型的Key</strong>
+                 <ul style="margin: 10px 0; padding-left: 20px; color: #d46b08;">
+                     <li><strong style="color: #ff4d4f;">必须使用：</strong> <strong>"Web端（JS API）"</strong> 类型的Key</li>
+                     <li><strong style="color: #ff4d4f;">不能使用：</strong> "Web服务" Key（会导致定位失败或不准确）</li>
+                     <li><strong style="color: #ff4d4f;">不能使用：</strong> "Android SDK" 或 "iOS SDK" Key（Web端不支持）</li>
+                     <li>如果控制台出现 <code style="background: #fff; padding: 2px 6px; border-radius: 2px;">USERKEY_PLAT_NOMATCH</code> 错误，说明Key类型错误</li>
+                     <li>如果定位精度 > 1000米，可能是Key类型错误或设备不支持GPS</li>
+                 </ul>
+                 <div style="margin-top: 10px; padding: 10px; background: #fff; border-radius: 4px;">
+                     <strong>如何获取正确的Web端Key：</strong>
+                     <ol style="margin: 5px 0; padding-left: 20px;">
+                         <li>访问：<a href="https://console.amap.com/dev/key/app" target="_blank" style="color: #1890ff;">https://console.amap.com/dev/key/app</a></li>
+                         <li>登录后，进入"应用管理" → "我的应用"</li>
+                         <li>创建新应用，<strong>应用类型选择 "Web端（JS API）"</strong></li>
+                         <li>点击"添加"，<strong>必须选择 "Web端（JS API）" 类型</strong>（不是"Web服务"）</li>
+                         <li>复制生成的Key，填入上方的"Web端Key"输入框</li>
+                     </ol>
+                     <div style="margin-top: 10px; padding: 10px; background: #f6ffed; border: 1px solid #52c41a; border-radius: 4px;">
+                         <strong style="color: #52c41a;">✅ 提高定位精度的方法：</strong>
+                         <ul style="margin: 5px 0; padding-left: 20px;">
+                             <li>在<strong>手机浏览器</strong>中使用（不是PC，PC没有GPS）</li>
+                             <li>确保<strong>GPS已开启</strong>（手机设置 → 位置信息）</li>
+                             <li>在<strong>室外空旷环境</strong>使用（GPS需要看到天空）</li>
+                             <li>使用<strong>HTTPS协议</strong>访问（某些浏览器要求）</li>
+                             <li>等待<strong>10-30秒</strong>GPS定位完成</li>
+                         </ul>
+                     </div>
+                 </div>
+             </div>
+        </div>
+
+        <!-- 定位结果 -->
+        <div class="section">
+            <h2>定位结果</h2>
+            <div id="locationInfo"></div>
+            <div id="result"></div>
+        </div>
+
+        <!-- 地图显示 -->
+        <div class="section">
+            <h2>地图显示</h2>
+            <div id="map"></div>
+        </div>
+     </div>
+ 
+     <!-- 坐标转换工具 -->
+     <script src="coordinate_convert.js"></script>
+ 
+     <!-- 高德地图JS API - 动态加载 -->
+     <script>
+        let map = null;
+        let marker = null;
+        let watchId = null;
+        let currentLocation = null;
+        let amapLoaded = false;
+
+        // 显示状态（需要在其他函数之前定义）
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            if (statusDiv) {
+                statusDiv.textContent = message;
+                statusDiv.className = 'status ' + type;
+                statusDiv.style.display = 'inline-block';
+            } else {
+                console.log('[' + type + '] ' + message);
+            }
+        }
+
+        // 动态加载高德地图脚本
+        function loadAmapScript(key, callback) {
+            if (amapLoaded && window.AMap) {
+                if (callback) callback();
+                return;
+            }
+
+            // 检查是否已经加载
+            if (document.querySelector('script[src*="webapi.amap.com"]')) {
+                // 等待AMap对象加载
+                const checkAmap = setInterval(function() {
+                    if (window.AMap) {
+                        clearInterval(checkAmap);
+                        amapLoaded = true;
+                        if (callback) callback();
+                    }
+                }, 100);
+                return;
+            }
+
+             // 添加全局错误监听，捕获Key相关错误
+             window.addEventListener('error', function(event) {
+                 if (event.message && event.message.includes('USERKEY_PLAT_NOMATCH')) {
+                     showStatus('Key类型错误：您使用的是Web服务Key，请使用Web端Key（JS API类型）', 'error');
+                     const errorDiv = document.createElement('div');
+                     errorDiv.className = 'error';
+                     errorDiv.style.marginTop = '10px';
+                     errorDiv.style.padding = '15px';
+                     errorDiv.innerHTML = `
+                         <strong>❌ Key类型错误</strong><br>
+                         您当前使用的Key是 <strong>Web服务Key</strong>，但高德地图JS API需要的是 <strong>Web端Key（JS API类型）</strong>。<br><br>
+                         <strong>解决方法：</strong><br>
+                         1. 访问 <a href="https://console.amap.com/dev/key/app" target="_blank" style="color: #1890ff;">高德开放平台控制台</a><br>
+                         2. 在您的应用中，点击"添加"<br>
+                         3. 选择 <strong>"Web端（JS API）"</strong> 类型（不是"Web服务"）<br>
+                         4. 复制生成的Key，填入上方的"Web端Key"输入框<br><br>
+                         详细步骤请查看：<strong>Key申请详细指南.md</strong>
+                     `;
+                     const locationInfo = document.getElementById('locationInfo');
+                     if (locationInfo) {
+                         locationInfo.appendChild(errorDiv);
+                     }
+                     event.preventDefault();
+                     return true;
+                 }
+                 
+                 if (event.message && event.message.includes('INVALID_USER_DOMAIN')) {
+                     showStatus('域名白名单错误：当前域名未添加到Key的白名单中', 'error');
+                     const errorDiv = document.createElement('div');
+                     errorDiv.className = 'error';
+                     errorDiv.style.marginTop = '10px';
+                     errorDiv.style.padding = '15px';
+                     errorDiv.innerHTML = `
+                         <strong>❌ 域名白名单错误</strong><br>
+                         您的Key设置了域名白名单，但当前访问的域名不在白名单中。<br><br>
+                         <strong>解决方法：</strong><br>
+                         1. 访问 <a href="https://console.amap.com/dev/key/app" target="_blank" style="color: #1890ff;">高德开放平台控制台</a><br>
+                         2. 进入"应用管理" → "我的应用" → 选择您的应用<br>
+                         3. 找到您的Web端Key，点击"设置"或"编辑"<br>
+                         4. 在"白名单"中添加当前域名：<br>
+                            &nbsp;&nbsp;- 本地开发：添加 <code>localhost</code> 或 <code>127.0.0.1</code><br>
+                            &nbsp;&nbsp;- 生产环境：添加您的域名，如 <code>yourdomain.com</code><br>
+                         5. 或者将白名单留空（允许所有域名，仅限开发环境）<br><br>
+                         <strong>当前访问地址：</strong> <code>${window.location.hostname}</code>
+                     `;
+                     const locationInfo = document.getElementById('locationInfo');
+                     if (locationInfo) {
+                         locationInfo.appendChild(errorDiv);
+                     }
+                     event.preventDefault();
+                     return true;
+                 }
+             }, true);
+
+             // 加载地图主脚本
+             const script1 = document.createElement('script');
+             script1.src = `https://webapi.amap.com/maps?v=2.0&key=${key}`;
+             script1.onerror = function() {
+                 showStatus('高德地图脚本加载失败，请检查Key是否正确', 'error');
+             };
+            
+            script1.onload = function() {
+                // 加载定位插件
+                const script2 = document.createElement('script');
+                script2.src = `https://webapi.amap.com/maps?v=2.0&plugin=AMap.Geolocation&key=${key}`;
+                script2.onerror = function() {
+                    showStatus('定位插件加载失败', 'error');
+                };
+                
+                script2.onload = function() {
+                    // 等待AMap对象完全初始化
+                    const checkAmap = setInterval(function() {
+                        if (window.AMap && window.AMap.Geolocation) {
+                            clearInterval(checkAmap);
+                            amapLoaded = true;
+                            if (callback) callback();
+                        }
+                    }, 100);
+                    
+                    // 超时处理
+                    setTimeout(function() {
+                        clearInterval(checkAmap);
+                        if (!window.AMap) {
+                            showStatus('高德地图初始化超时，请检查Key是否正确', 'error');
+                        }
+                    }, 5000);
+                };
+                
+                document.body.appendChild(script2);
+            };
+            
+            document.body.appendChild(script1);
+        }
+
+        // 检查AMap是否可用
+        function checkAmapAvailable() {
+            if (!window.AMap) {
+                showStatus('高德地图未加载，请先输入Web端Key并点击获取定位', 'error');
+                return false;
+            }
+            return true;
+        }
+
+        // 初始化地图
+        function initMap(center) {
+            if (!checkAmapAvailable()) {
+                return;
+            }
+
+            try {
+                if (!map) {
+                    map = new AMap.Map('map', {
+                        zoom: 16,
+                        center: center || [116.397428, 39.90923],
+                        viewMode: '3D'
+                    });
+                } else {
+                    map.setCenter(center);
+                }
+            } catch (error) {
+                console.error('地图初始化失败:', error);
+                showStatus('地图初始化失败: ' + error.message, 'error');
+            }
+        }
+
+
+        // 显示定位信息
+        function displayLocationInfo(location) {
+            const infoDiv = document.getElementById('locationInfo');
+            const resultDiv = document.getElementById('result');
+            
+            if (!location) {
+                infoDiv.innerHTML = '<div class="error">未获取到定位信息</div>';
+                return;
+            }
+
+            const info = `
+                <div class="info-item">
+                    <strong>经度 (lng):</strong> ${location.lng || 'N/A'}
+                </div>
+                <div class="info-item">
+                    <strong>纬度 (lat):</strong> ${location.lat || 'N/A'}
+                </div>
+                <div class="info-item">
+                    <strong>海拔 (altitude):</strong> ${location.altitude !== null ? location.altitude.toFixed(2) + ' 米' : 'N/A'}
+                </div>
+                <div class="info-item">
+                    <strong>方向 (heading):</strong> ${location.heading !== null ? location.heading.toFixed(2) + '°' : 'N/A'}
+                </div>
+                <div class="info-item">
+                    <strong>速度 (speed):</strong> ${location.speed !== null ? (location.speed * 3.6).toFixed(2) + ' km/h' : 'N/A'}
+                </div>
+                <div class="info-item">
+                    <strong>精度 (accuracy):</strong> ${location.accuracy ? location.accuracy.toFixed(2) + ' 米' : 'N/A'}
+                </div>
+                 <div class="info-item">
+                     <strong>定位方式:</strong> ${location.locationType || 'N/A'}
+                 </div>
+                 <div class="info-item">
+                     <strong>坐标系:</strong> ${location.coordinateSystem || 'GCJ-02（高德地图）'}
+                 </div>
+                 ${location.originalWgs84 ? `
+                 <div class="info-item" style="font-size: 11px; color: #999;">
+                     <strong>原始WGS-84坐标:</strong> 经度 ${location.originalWgs84.lng.toFixed(6)}, 纬度 ${location.originalWgs84.lat.toFixed(6)}
+                 </div>
+                 ` : ''}
+                 <div class="info-item">
+                     <strong>地址:</strong> ${location.formattedAddress || 'N/A'}
+                 </div>
+                <div class="info-item">
+                    <strong>时间:</strong> ${new Date(location.timestamp || Date.now()).toLocaleString()}
+                </div>
+            `;
+            
+            infoDiv.innerHTML = info;
+            
+            // 显示完整JSON数据
+            resultDiv.innerHTML = `
+                <h3>完整数据 (JSON):</h3>
+                <pre>${JSON.stringify(location, null, 2)}</pre>
+            `;
+
+            // 在地图上显示位置
+            if (location.lng && location.lat) {
+                // 检查AMap是否可用
+                if (window.AMap) {
+                    initMap([location.lng, location.lat]);
+                    
+                    if (marker) {
+                        marker.setPosition([location.lng, location.lat]);
+                    } else {
+                        try {
+                            marker = new AMap.Marker({
+                                position: [location.lng, location.lat],
+                                map: map,
+                                title: '当前位置'
+                            });
+                        } catch (error) {
+                            console.error('创建标记失败:', error);
+                        }
+                    }
+                    
+                    // 添加信息窗体
+                    try {
+                        const infoWindow = new AMap.InfoWindow({
+                            content: `
+                                <div style="padding: 10px;">
+                                    <p><strong>经度:</strong> ${location.lng}</p>
+                                    <p><strong>纬度:</strong> ${location.lat}</p>
+                                    ${location.altitude !== null ? `<p><strong>海拔:</strong> ${location.altitude.toFixed(2)} 米</p>` : ''}
+                                    ${location.heading !== null ? `<p><strong>方向:</strong> ${location.heading.toFixed(2)}°</p>` : ''}
+                                    ${location.speed !== null ? `<p><strong>速度:</strong> ${(location.speed * 3.6).toFixed(2)} km/h</p>` : ''}
+                                </div>
+                            `
+                        });
+                        infoWindow.open(map, [location.lng, location.lat]);
+                    } catch (error) {
+                        console.error('创建信息窗体失败:', error);
+                    }
+                } else {
+                    console.warn('AMap未加载，无法显示地图');
+                }
+            }
+        }
+
+        // 使用HTML5定位（备用方案）
+        function getLocationByHTML5() {
+            showStatus('使用HTML5定位（混合模式）...', 'loading');
+            
+            if (!navigator.geolocation) {
+                showStatus('浏览器不支持定位功能', 'error');
+                return;
+            }
+
+            // 混合定位配置（不强制GPS，允许降级到网络定位）
+            // 这样在室内也能定位，虽然精度较低，但比超时失败好
+            const options = {
+                enableHighAccuracy: true,  // 优先使用GPS，但允许降级到网络定位
+                timeout: 15000,           // 超时时间15秒（给GPS时间，但不会太长）
+                maximumAge: 60000          // 允许使用1分钟内的缓存（提高响应速度）
+            };
+
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    const accuracy = position.coords.accuracy;
+                    const locationType = accuracy < 100 ? 'GPS定位（高精度）' : 
+                                       accuracy < 1000 ? '混合定位（中等精度）' : 
+                                       '网络定位（低精度）';
+                    
+                    const location = {
+                        lng: position.coords.longitude,
+                        lat: position.coords.latitude,
+                        altitude: position.coords.altitude,
+                        heading: position.coords.heading,
+                        speed: position.coords.speed,  // m/s
+                        accuracy: accuracy,
+                        altitudeAccuracy: position.coords.altitudeAccuracy,
+                        timestamp: position.timestamp || Date.now(),
+                        locationType: locationType
+                    };
+
+                    // 精度提示
+                    let accuracyWarning = '';
+                    if (accuracy > 1000) {
+                        accuracyWarning = `
+                            <div style="margin-top: 10px; padding: 10px; background: #fff7e6; border: 1px solid #ffa940; border-radius: 4px; font-size: 12px;">
+                                <strong>⚠️ 定位精度较低（${accuracy.toFixed(0)}米）</strong><br>
+                                当前使用的是网络定位，精度较低。要获得高精度定位（1-10米），请：<br>
+                                1. 在移动设备上使用（手机、平板）<br>
+                                2. 确保GPS已开启<br>
+                                3. 在室外空旷环境使用<br>
+                                4. 允许浏览器访问位置信息<br>
+                                5. 使用HTTPS协议访问（某些浏览器要求）
+                            </div>
+                        `;
+                    } else if (accuracy > 100) {
+                        accuracyWarning = `
+                            <div style="margin-top: 10px; padding: 10px; background: #e6f7ff; border: 1px solid #1890ff; border-radius: 4px; font-size: 12px;">
+                                <strong>ℹ️ 定位精度：${accuracy.toFixed(0)}米</strong><br>
+                                当前使用的是混合定位。要获得更高精度（1-10米），请在移动设备上开启GPS。
+                            </div>
+                        `;
+                    } else {
+                        accuracyWarning = `
+                            <div style="margin-top: 10px; padding: 10px; background: #f6ffed; border: 1px solid #52c41a; border-radius: 4px; font-size: 12px;">
+                                <strong>✅ 高精度定位成功（${accuracy.toFixed(0)}米）</strong><br>
+                                当前使用的是GPS定位，精度较高。
+                            </div>
+                        `;
+                    }
+
+                    currentLocation = location;
+                    displayLocationInfo(location);
+                    
+                    // 添加精度提示
+                    const infoDiv = document.getElementById('locationInfo');
+                    if (infoDiv && accuracyWarning) {
+                        infoDiv.innerHTML += accuracyWarning;
+                    }
+                    
+                    showStatus('定位成功（' + locationType + '）', 'success');
+                    
+                    // 如果高德地图已加载，尝试获取地址信息
+                    if (window.AMap) {
+                        try {
+                            const geocoder = new AMap.Geocoder();
+                            geocoder.getAddress([location.lng, location.lat], function(status, result) {
+                                if (status === 'complete' && result.info === 'OK') {
+                                    location.formattedAddress = result.regeocode.formattedAddress;
+                                    location.addressComponent = result.regeocode.addressComponent;
+                                    displayLocationInfo(location);
+                                    if (infoDiv && accuracyWarning) {
+                                        infoDiv.innerHTML += accuracyWarning;
+                                    }
+                                }
+                            });
+                        } catch (error) {
+                            console.warn('获取地址信息失败:', error);
+                        }
+                    }
+                },
+                function(error) {
+                    let errorMsg = 'HTML5定位失败: ';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMsg += '用户拒绝了定位请求，请在浏览器设置中允许定位权限';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMsg += '位置信息不可用，请检查GPS或网络连接';
+                            break;
+                        case error.TIMEOUT:
+                            errorMsg += '定位请求超时（GPS定位需要更长时间，请重试或在移动设备上使用）';
+                            break;
+                        default:
+                            errorMsg += '未知错误: ' + error.message;
+                            break;
+                    }
+                    showStatus(errorMsg, 'error');
+                    document.getElementById('locationInfo').innerHTML = 
+                        '<div class="error">' + errorMsg + '</div>';
+                },
+                options
+            );
+        }
+
+        // 获取定位信息（使用高德地图定位插件 + HTML5 Geolocation）
+        function getLocation() {
+            showStatus('正在获取定位...', 'loading');
+            
+            const webKey = document.getElementById('webKey').value;
+            
+            // 如果没有Key，直接使用HTML5定位
+            if (!webKey) {
+                showStatus('未输入Web端Key，使用HTML5定位', 'loading');
+                getLocationByHTML5();
+                return;
+            }
+
+            // 先加载高德地图脚本
+            loadAmapScript(webKey, function() {
+                if (!checkAmapAvailable()) {
+                    showStatus('高德地图加载失败，尝试使用HTML5定位', 'loading');
+                    getLocationByHTML5();
+                    return;
+                }
+
+                // 方法1: 使用高德地图定位插件（混合定位模式 - 适合室内外环境）
+                try {
+                    // 高德定位插件会自动融合多种定位方式（GPS+网络+基站+WiFi）
+                    // 在室内时使用网络定位，在室外时使用GPS定位
+                    const geolocation = new AMap.Geolocation({
+                        enableHighAccuracy: true,      // 启用高精度定位（优先GPS，但会降级到网络定位）
+                        timeout: 20000,               // 超时时间20秒（给GPS足够时间，但不会太长）
+                        maximumAge: 60000,            // 允许使用1分钟内的缓存（提高响应速度）
+                        convert: true,                // 自动偏移坐标（GCJ-02）
+                        showButton: false,            // 不显示定位按钮
+                        buttonDom: null,
+                        showMarker: false,            // 不显示定位标记
+                        showCircle: false,            // 不显示定位精度圆圈
+                        panToLocation: false,         // 定位成功后不移动地图
+                        zoomToAccuracy: false,        // 不缩放地图
+                        // 混合定位配置（高德会自动选择最佳定位方式）
+                        useNative: true,              // 优先使用原生定位（如果可用）
+                        extensions: 'all'             // 获取所有扩展信息
+                        // 高德定位插件会自动融合多种定位方式
+                        // 室内：网络定位（基站+WiFi），精度50-500米
+                        // 室外：GPS定位，精度1-10米
+                        // 混合：GPS+网络，精度10-50米
+                    });
+
+                    geolocation.getCurrentPosition(function(status, result) {
+                        if (status === 'complete') {
+                            // 判断定位精度和方式
+                            const accuracy = result.accuracy || 0;
+                            let locationType = '高德定位';
+                            let accuracyWarning = '';
+                            
+                            // 判断定位方式和精度
+                            if (result.location_type) {
+                                const locationTypeStr = result.location_type.toString().toLowerCase();
+                                
+                                if (locationTypeStr.includes('gps') && accuracy < 100) {
+                                    locationType = 'GPS定位（高精度）';
+                                } else if (locationTypeStr.includes('网络') || locationTypeStr.includes('ip') || accuracy > 1000) {
+                                    locationType = '网络定位（室内/低精度）';
+                                    if (accuracy > 500) {
+                                        accuracyWarning = `
+                                            <div style="margin-top: 10px; padding: 10px; background: #fff7e6; border: 1px solid #ffa940; border-radius: 4px; font-size: 12px;">
+                                                <strong style="color: #d46b08;">⚠️ 定位精度：${accuracy.toFixed(0)}米（室内定位）</strong><br>
+                                                <strong>说明：</strong><br>
+                                                当前使用网络定位（基站+WiFi），这是室内环境的正常情况。<br>
+                                                高德导航App在室内也能较准，是因为使用了原生SDK的多种定位方式融合。<br><br>
+                                                <strong>Web端定位精度说明：</strong><br>
+                                                • 室内：50-500米（网络定位，正常范围）<br>
+                                                • 室外：1-10米（GPS定位，高精度）<br>
+                                                • 混合：10-50米（GPS+网络，中等精度）<br><br>
+                                                <strong>提高精度的方法：</strong><br>
+                                                ✅ 在室外空旷环境使用（GPS定位，精度1-10米）<br>
+                                                ✅ 开启GPS（即使室内也能辅助定位）<br>
+                                                ✅ 连接WiFi（WiFi定位精度更高，可达20-50米）<br>
+                                                ✅ 使用HTTPS协议（某些浏览器要求）<br><br>
+                                                <strong>注意：</strong>Web端定位精度受浏览器限制，无法达到原生App的精度。
+                                            </div>
+                                        `;
+                                    }
+                                } else if (locationTypeStr.includes('混合') || (accuracy >= 50 && accuracy <= 500)) {
+                                    locationType = '混合定位（GPS+网络）';
+                                } else {
+                                    locationType = '高德定位';
+                                }
+                            } else {
+                                // 根据精度判断
+                                if (accuracy < 50) {
+                                    locationType = 'GPS定位（高精度）';
+                                } else if (accuracy < 200) {
+                                    locationType = '混合定位（GPS+网络）';
+                                } else {
+                                    locationType = '网络定位（室内）';
+                                }
+                            }
+                            
+                            const location = {
+                                lng: result.position.lng,
+                                lat: result.position.lat,
+                                accuracy: accuracy,
+                                locationType: locationType,
+                                formattedAddress: result.formattedAddress,
+                                addressComponent: result.addressComponent,
+                                timestamp: Date.now(),
+                                // 高德定位返回的坐标已经是GCJ-02，不需要转换
+                                coordinateSystem: 'GCJ-02（高德定位）',
+                                // 高德定位可能提供的额外信息
+                                isConverted: result.isConverted,
+                                locationTypeDetail: result.location_type,
+                                accuracyWarning: accuracyWarning  // 保存精度警告信息
+                            };
+
+                             // 高德定位返回的坐标已经是GCJ-02，不需要转换
+                             location.coordinateSystem = 'GCJ-02（高德定位）';
+                             
+                             // 方法2: 使用HTML5 Geolocation API获取更多信息（海拔、方向、速度）
+                             // 使用高精度模式，优先GPS定位
+                             if (navigator.geolocation) {
+                                 navigator.geolocation.getCurrentPosition(
+                                     async function(position) {
+                                         // HTML5定位返回的是WGS-84坐标
+                                         let wgs84Lng = position.coords.longitude;
+                                         let wgs84Lat = position.coords.latitude;
+                                         
+                                         // 检查是否需要坐标转换
+                                         const enableConvert = document.getElementById('enableConvert') ? document.getElementById('enableConvert').checked : true;
+                                         
+                                         // 合并HTML5 Geolocation的数据
+                                         location.altitude = position.coords.altitude;
+                                         location.heading = position.coords.heading;
+                                         location.speed = position.coords.speed;  // 单位：m/s
+                                         location.altitudeAccuracy = position.coords.altitudeAccuracy;
+                                         
+                                         // 如果HTML5定位精度更高，使用HTML5的坐标（需要转换）
+                                         if (position.coords.accuracy < location.accuracy) {
+                                             if (enableConvert) {
+                                                 // 将WGS-84坐标转换为GCJ-02（高德地图坐标系）
+                                                 const webServiceKey = document.getElementById('webServiceKey') ? document.getElementById('webServiceKey').value : '';
+                                                 
+                                                 if (webServiceKey && typeof convertCoordinateByAPI === 'function') {
+                                                     // 使用高德API转换（更准确）
+                                                     try {
+                                                         showStatus('正在转换坐标（API转换）...', 'loading');
+                                                         const converted = await convertCoordinateByAPI(wgs84Lng, wgs84Lat, 'gps', 'gcj02', webServiceKey);
+                                                         location.lng = converted.lng;
+                                                         location.lat = converted.lat;
+                                                         location.coordinateSystem = 'GCJ-02（API转换）';
+                                                         location.originalWgs84 = {lng: wgs84Lng, lat: wgs84Lat};
+                                                     } catch (error) {
+                                                         console.warn('API转换失败，使用本地转换:', error);
+                                                         // API失败时使用本地转换
+                                                         if (typeof wgs84ToGcj02 === 'function') {
+                                                             const converted = wgs84ToGcj02(wgs84Lng, wgs84Lat);
+                                                             location.lng = converted.lng;
+                                                             location.lat = converted.lat;
+                                                             location.coordinateSystem = 'GCJ-02（本地转换）';
+                                                             location.originalWgs84 = {lng: wgs84Lng, lat: wgs84Lat};
+                                                         } else {
+                                                             location.lng = wgs84Lng;
+                                                             location.lat = wgs84Lat;
+                                                             location.coordinateSystem = 'WGS-84（未转换，可能偏移）';
+                                                         }
+                                                     }
+                                                 } else {
+                                                     // 使用本地转换算法
+                                                     if (typeof wgs84ToGcj02 === 'function') {
+                                                         const converted = wgs84ToGcj02(wgs84Lng, wgs84Lat);
+                                                         location.lng = converted.lng;
+                                                         location.lat = converted.lat;
+                                                         location.coordinateSystem = 'GCJ-02（本地转换）';
+                                                         location.originalWgs84 = {lng: wgs84Lng, lat: wgs84Lat};
+                                                     } else {
+                                                         location.lng = wgs84Lng;
+                                                         location.lat = wgs84Lat;
+                                                         location.coordinateSystem = 'WGS-84（未转换，可能偏移）';
+                                                     }
+                                                 }
+                                             } else {
+                                                 // 不转换，直接使用WGS-84坐标（可能在地图上偏移）
+                                                 location.lng = wgs84Lng;
+                                                 location.lat = wgs84Lat;
+                                                 location.coordinateSystem = 'WGS-84（未转换，可能偏移）';
+                                             }
+                                             
+                                             location.accuracy = position.coords.accuracy;
+                                             location.locationType = position.coords.accuracy < 100 ? 
+                                                 'GPS定位（高精度）' : '混合定位（中等精度）';
+                                         }
+                                         
+                                         currentLocation = location;
+                                         displayLocationInfo(location);
+                                         
+                                         // 显示精度警告（如果有）
+                                         if (location.accuracyWarning) {
+                                             const infoDiv = document.getElementById('locationInfo');
+                                             if (infoDiv) {
+                                                 infoDiv.innerHTML += location.accuracyWarning;
+                                             }
+                                         }
+                                         
+                                         // 显示精度信息
+                                         if (location.accuracy < 50) {
+                                             showStatus('定位成功（高精度GPS定位，已转换坐标）', 'success');
+                                         } else if (location.accuracy < 200) {
+                                             showStatus('定位成功（混合定位，已转换坐标）', 'success');
+                                         } else if (location.accuracy < 1000) {
+                                             showStatus('定位成功（网络定位，已转换坐标）', 'success');
+                                         } else {
+                                             showStatus('定位成功（低精度，已转换坐标）', 'success');
+                                         }
+                                     },
+                                     function(error) {
+                                         // HTML5定位失败，但高德定位成功，仍显示结果
+                                         console.warn('HTML5定位失败:', error);
+                                         currentLocation = location;
+                                         displayLocationInfo(location);
+                                         
+                                         // 显示精度警告（如果有）
+                                         if (location.accuracyWarning) {
+                                             const infoDiv = document.getElementById('locationInfo');
+                                             if (infoDiv) {
+                                                 infoDiv.innerHTML += location.accuracyWarning;
+                                             }
+                                         }
+                                         
+                                         // 显示精度警告（如果有）
+                                         if (location.accuracyWarning) {
+                                             const infoDiv = document.getElementById('locationInfo');
+                                             if (infoDiv) {
+                                                 infoDiv.innerHTML += location.accuracyWarning;
+                                             }
+                                         }
+                                         
+                                         // 根据精度显示提示
+                                         if (location.accuracy < 50) {
+                                             showStatus('定位成功（高精度GPS定位）', 'success');
+                                         } else if (location.accuracy < 200) {
+                                             showStatus('定位成功（混合定位，室内正常）', 'success');
+                                         } else {
+                                             showStatus('定位成功（网络定位，室内正常范围）', 'success');
+                                         }
+                                     },
+                                     {
+                                         enableHighAccuracy: true,  // 启用高精度（GPS）
+                                         timeout: 30000,            // 超时30秒（GPS需要时间）
+                                         maximumAge: 0              // 不使用缓存
+                                     }
+                                 );
+                             } else {
+                                 // 不支持HTML5定位，只使用高德定位结果
+                                 currentLocation = location;
+                                 displayLocationInfo(location);
+                                 
+                                 // 显示精度警告（如果有）
+                                 if (location.accuracyWarning) {
+                                     const infoDiv = document.getElementById('locationInfo');
+                                     if (infoDiv) {
+                                         infoDiv.innerHTML += location.accuracyWarning;
+                                     }
+                                 }
+                                 
+                                 // 显示精度警告（如果有）
+                                 if (location.accuracyWarning) {
+                                     const infoDiv = document.getElementById('locationInfo');
+                                     if (infoDiv) {
+                                         infoDiv.innerHTML += location.accuracyWarning;
+                                     }
+                                 }
+                                 
+                                 if (location.accuracy < 50) {
+                                     showStatus('定位成功（高精度GPS定位）', 'success');
+                                 } else if (location.accuracy < 200) {
+                                     showStatus('定位成功（混合定位，室内正常）', 'success');
+                                 } else {
+                                     showStatus('定位成功（网络定位，室内正常范围）', 'success');
+                                 }
+                             }
+                        } else {
+                            // 高德定位失败，尝试使用HTML5定位作为备用方案
+                            console.warn('高德定位失败:', result.message);
+                            showStatus('高德定位失败，尝试使用HTML5定位...', 'loading');
+                            getLocationByHTML5();
+                        }
+                    });
+                } catch (error) {
+                    console.error('定位失败:', error);
+                    showStatus('高德定位异常，尝试使用HTML5定位...', 'loading');
+                    getLocationByHTML5();
+                }
+            });
+        }
+
+        // 开始持续定位
+        function startWatch() {
+            if (watchId) {
+                alert('已经在持续定位中');
+                return;
+            }
+
+            showStatus('开始持续定位...', 'loading');
+
+            if (!navigator.geolocation) {
+                showStatus('浏览器不支持定位功能', 'error');
+                return;
+            }
+
+            const options = {
+                enableHighAccuracy: true,
+                timeout: 10000,
+                maximumAge: 0
+            };
+
+            watchId = navigator.geolocation.watchPosition(
+                async function(position) {
+                    // HTML5定位返回的是WGS-84坐标，需要转换为GCJ-02
+                    let wgs84Lng = position.coords.longitude;
+                    let wgs84Lat = position.coords.latitude;
+                    
+                    // 检查是否需要坐标转换
+                    const enableConvert = document.getElementById('enableConvert') ? document.getElementById('enableConvert').checked : true;
+                    let gcj02Lng = wgs84Lng;
+                    let gcj02Lat = wgs84Lat;
+                    let coordinateSystem = 'WGS-84（未转换）';
+                    
+                    if (enableConvert) {
+                        // 将WGS-84坐标转换为GCJ-02
+                        const webServiceKey = document.getElementById('webServiceKey') ? document.getElementById('webServiceKey').value : '';
+                        
+                        if (webServiceKey && typeof convertCoordinateByAPI === 'function') {
+                            try {
+                                const converted = await convertCoordinateByAPI(wgs84Lng, wgs84Lat, 'gps', 'gcj02', webServiceKey);
+                                gcj02Lng = converted.lng;
+                                gcj02Lat = converted.lat;
+                                coordinateSystem = 'GCJ-02（API转换）';
+                            } catch (error) {
+                                console.warn('API转换失败，使用本地转换:', error);
+                                if (typeof wgs84ToGcj02 === 'function') {
+                                    const converted = wgs84ToGcj02(wgs84Lng, wgs84Lat);
+                                    gcj02Lng = converted.lng;
+                                    gcj02Lat = converted.lat;
+                                    coordinateSystem = 'GCJ-02（本地转换）';
+                                }
+                            }
+                        } else {
+                            if (typeof wgs84ToGcj02 === 'function') {
+                                const converted = wgs84ToGcj02(wgs84Lng, wgs84Lat);
+                                gcj02Lng = converted.lng;
+                                gcj02Lat = converted.lat;
+                                coordinateSystem = 'GCJ-02（本地转换）';
+                            }
+                        }
+                    }
+                    
+                    const location = {
+                        lng: gcj02Lng,  // 使用转换后的GCJ-02坐标
+                        lat: gcj02Lat,
+                        altitude: position.coords.altitude,
+                        heading: position.coords.heading,
+                        speed: position.coords.speed,  // m/s
+                        accuracy: position.coords.accuracy,
+                        altitudeAccuracy: position.coords.altitudeAccuracy,
+                        timestamp: position.timestamp,
+                        coordinateSystem: coordinateSystem,
+                        originalWgs84: {lng: wgs84Lng, lat: wgs84Lat}
+                    };
+
+                    currentLocation = location;
+                    displayLocationInfo(location);
+                    showStatus('持续定位中...', 'loading');
+                },
+                function(error) {
+                    let errorMsg = '定位失败: ';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMsg += '用户拒绝了定位请求';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMsg += '位置信息不可用';
+                            break;
+                        case error.TIMEOUT:
+                            errorMsg += '定位请求超时';
+                            break;
+                        default:
+                            errorMsg += '未知错误';
+                            break;
+                    }
+                    showStatus(errorMsg, 'error');
+                },
+                options
+            );
+        }
+
+        // 停止持续定位
+        function stopWatch() {
+            if (watchId) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+                showStatus('已停止定位', 'success');
+            }
+        }
+
+        // 上传定位数据到服务器
+        async function uploadLocation() {
+            if (!currentLocation) {
+                alert('请先获取定位信息！');
+                return;
+            }
+
+            const apiUrl = document.getElementById('apiUrl').value || 'api.php';
+            const terminalId = document.getElementById('terminalId').value || 1;
+
+            if (!currentLocation.lng || !currentLocation.lat) {
+                alert('定位信息不完整，无法上传！');
+                return;
+            }
+
+            showStatus('正在上传...', 'loading');
+
+            // 判断坐标系统，如果原始坐标是WGS-84，标记需要转换
+            const needConvert = currentLocation.originalWgs84 ? true : false;
+            const coordinateSystem = currentLocation.coordinateSystem || 'GCJ-02';
+
+            const params = new URLSearchParams({
+                action: 'upload',
+                lng: currentLocation.lng,
+                lat: currentLocation.lat,
+                terminalId: terminalId,
+                desc: 'Web端定位',
+                need_convert: needConvert ? '1' : '0',
+                coordinate_system: coordinateSystem
+            });
+
+            try {
+                const response = await fetch(`${apiUrl}?${params}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    showStatus('上传成功', 'success');
+                    alert('定位数据上传成功！\n设备ID: ' + terminalId);
+                } else {
+                    showStatus('上传失败: ' + data.error, 'error');
+                    alert('上传失败: ' + data.error);
+                }
+            } catch (error) {
+                showStatus('上传失败: ' + error.message, 'error');
+                alert('上传失败: ' + error.message);
+            }
+        }
+
+        // 页面加载完成
+        window.onload = function() {
+            // 不自动初始化地图，等待用户输入Key后再加载
+            console.log('页面加载完成，等待用户输入Web端Key');
+        };
+    </script>
+</body>
+</html>
+
